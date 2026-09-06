@@ -1,7 +1,13 @@
 package com.hisabkitab.backend.organization.application;
+import com.hisabkitab.backend.location.domain.CountryEntity;
+import com.hisabkitab.backend.location.domain.StateEntity;
+import com.hisabkitab.backend.location.infrastructure.CountryRepository;
+import com.hisabkitab.backend.location.infrastructure.StateRepository;
 import com.hisabkitab.backend.membership.domain.MembershipStatus;
 import com.hisabkitab.backend.organization.domain.OrganizationRole;
 import com.hisabkitab.backend.organization.interfaces.dto.RegistrationStatus;
+import com.hisabkitab.backend.shared.exception.AlreadyExistsException;
+import com.hisabkitab.backend.shared.exception.NotFoundException;
 import com.hisabkitab.backend.user.interfaces.Status;
 import com.hisabkitab.backend.shared.response.ApiResponse;
 import com.hisabkitab.backend.organization.interfaces.dto.OrganizationRegistrationRequestDto;
@@ -19,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.rmi.AlreadyBoundException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -30,10 +37,29 @@ public class OrganizationRegistrationService {
     @Autowired
     OrganizationRegistrationRepository organizationRegistrationRepository;
     private final SecurityUtils securityUtils;
+    private final StateRepository stateRepository;
+    private final CountryRepository countryRepository;
     private  final OrganizationRepository orgRepository;
     private  final OrganizationMemberRepository organizationMemberRepository;
     public ApiResponse<String> registerOrganization(OrganizationRegistrationRequestDto request) {
         UserEntity applicant = securityUtils.getCurrentUser();
+
+        boolean exists = organizationRegistrationRepository
+                .existsByApplicantIdAndOrganizationNameIgnoreCase(
+                        applicant.getId(),
+                        request.getOrganizationName()
+                );
+
+        if (exists) {
+            throw new AlreadyExistsException(
+                    "This organization is already registered. You cannot register the same organization again."
+            );
+        }
+        StateEntity state = stateRepository.findById(request.getStateId())
+                .orElseThrow(() -> new NotFoundException("State not found"));
+
+        CountryEntity country = countryRepository.findById(request.getCountryId())
+                .orElseThrow(() -> new NotFoundException("Country not found"));
         OrganizationRegistrationEntity entity =
                 OrganizationRegistrationEntity.builder()
                         .applicant(applicant)
@@ -45,6 +71,9 @@ public class OrganizationRegistrationService {
                         .mobileNumber(request.getMobileNumber())
                         .address(request.getAddress())
                         .status(RegistrationStatus.PENDING)
+                        .state(state)
+                        .country(country)
+                        .city(request.getCity())
                         .build();
 
         organizationRegistrationRepository.save(entity);
@@ -85,7 +114,7 @@ public class OrganizationRegistrationService {
 
         OrganizationRegistrationEntity registration = organizationRegistrationRepository
                 .findById(registrationId)
-                .orElseThrow(() -> new RuntimeException("Organization registration not found."));
+                .orElseThrow(() -> new NotFoundException("Organization registration not found."));
 
         if (registration.getStatus() != RegistrationStatus.PENDING) {
             throw new RuntimeException("Registration has already been processed.");

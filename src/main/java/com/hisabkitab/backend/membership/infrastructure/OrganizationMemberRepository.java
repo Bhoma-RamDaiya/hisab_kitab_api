@@ -98,4 +98,10 @@ public interface OrganizationMemberRepository
             Long memberOrganizationId,
             MembershipStatus status
     );
+
+    boolean existsByOrganizationIdAndUserIdAndStatus(
+            Long organizationId,
+            Long userId,
+            MembershipStatus status
+    );
 }

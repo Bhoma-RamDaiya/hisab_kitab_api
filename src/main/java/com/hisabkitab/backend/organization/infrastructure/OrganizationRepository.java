@@ -27,4 +27,7 @@ public interface OrganizationRepository
     List<OrganizationEntity> findAllByCreatedById(
             Long userId
     );
+
+    List<OrganizationEntity>
+    findByOrganizationNameContainingIgnoreCase(String organizationName);
 }

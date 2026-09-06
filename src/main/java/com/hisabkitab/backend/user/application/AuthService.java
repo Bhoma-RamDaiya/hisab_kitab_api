@@ -1,15 +1,15 @@
 package com.hisabkitab.backend.user.application;
 
+import com.hisabkitab.backend.membership.domain.MembershipRequestStatus;
 import com.hisabkitab.backend.membership.domain.MembershipStatus;
+import com.hisabkitab.backend.membership.infrastructure.MembershipRequestRepository;
 import com.hisabkitab.backend.organization.domain.OrganizationRole;
+import com.hisabkitab.backend.organization.infrastructure.OrganizationRepository;
 import com.hisabkitab.backend.user.domain.UserRole;
 import com.hisabkitab.backend.infrastructure.security.JwtUtil;
 import com.hisabkitab.backend.shared.response.ApiResponse;
-import com.hisabkitab.backend.user.interfaces.LoginRequest;
+import com.hisabkitab.backend.user.interfaces.*;
 import com.hisabkitab.backend.infrastructure.security.persistence.RefreshTokenRequest;
-import com.hisabkitab.backend.user.interfaces.SignupRequest;
-import com.hisabkitab.backend.user.interfaces.AuthResponse;
-import com.hisabkitab.backend.user.interfaces.UserProfileResponse;
 import com.hisabkitab.backend.infrastructure.security.persistence.RefreshTokenEntity;
 import com.hisabkitab.backend.user.domain.UserEntity;
 import com.hisabkitab.backend.membership.infrastructure.OrganizationMemberRepository;
@@ -23,25 +23,28 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @RequiredArgsConstructor
 @Service
+
 public class AuthService {
 
-    @Autowired
-    private UserRepository userRepository;
-    @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
+
+    private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final OrganizationMemberRepository organizationMemberRepository;
+    private final OrganizationRepository organizationRepository;
+    private final MembershipRequestRepository membershipRequestRepository;
 
     private static final int MAX_FAILED_ATTEMPTS = 30;
     private static final long LOCKOUT_MINUTES = 1;
  @Autowired
     private JwtUtil jwtUtil;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+
+    private final PasswordEncoder passwordEncoder;
     private final SecurityUtils securityUtils;
     public ApiResponse<AuthResponse> signup(
             SignupRequest request
@@ -54,6 +57,13 @@ public class AuthService {
 
             throw new RuntimeException(
                     "Email already exists"
+            );
+        }
+        if(request.getPhoneNumber() !=null &&  userRepository.findByPhoneNumber(
+                request.getPhoneNumber()
+        ).isPresent()){
+            throw new RuntimeException(
+                    "Phone already exists"
             );
         }
 
@@ -167,9 +177,19 @@ public class AuthService {
 
 
     public ApiResponse<AuthResponse> login(LoginRequest request) {
+        UserEntity user ;
+ if(request.getPhoneNumber() !=null){
+     user = userRepository.findByPhoneNumber(request.getPhoneNumber())
+             .orElseThrow(() -> new RuntimeException("Invalid email or phone or User Name or password"));
+ }
+ else if(request.getUsername()!=null){
+     user = userRepository.findByUsername(request.getUsername())
+             .orElseThrow(() -> new RuntimeException("Invalid email or phone or User Name  or password"));
+ } else {
+     user = userRepository.findByEmail(request.getEmail())
+             .orElseThrow(() -> new RuntimeException("Invalid email or phone or User Name  or password"));
 
-        UserEntity user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+ }
 
         if (user.getLockedUntil() != null
                 && user.getLockedUntil().isAfter(LocalDateTime.now())) {
@@ -315,5 +335,135 @@ public class AuthService {
         } while (userRepository.existsByUsername(username));
 
         return username;
+    }
+
+    public ApiResponse<List<MembershipSearchResponse>> searchMembers(
+            Long organizationId,
+            String text) {
+
+        UserEntity currentUser = securityUtils.getCurrentUser();
+
+        String query = text == null
+                ? ""
+                : text.trim();
+
+        List<MembershipSearchResponse> results = new ArrayList<>();
+
+        // =========================
+        // USERS
+        // =========================
+
+        userRepository
+                .searchUsers(currentUser.getId(), query)
+                .forEach(user -> {
+
+                    boolean alreadyMember =
+                            organizationMemberRepository
+                                    .findByOrganizationIdAndUserId(
+                                            organizationId,
+                                            user.getId()
+                                    )
+                                    .map(member ->
+                                            member.getStatus()
+                                                    == MembershipStatus.ACTIVE
+                                    )
+                                    .orElse(false);
+
+                    boolean requestPending =
+                            membershipRequestRepository
+                                    .existsByOrganizationIdAndUserIdAndStatus(
+                                            organizationId,
+                                            user.getId(),
+                                            MembershipRequestStatus.PENDING
+                                    );
+
+                    results.add(
+                            MembershipSearchResponse.builder()
+                                    .id(user.getId())
+                                    .name(user.getName())
+                                    .username(user.getUsername())
+                                    .type(SearchResultType.USER)
+                                    .alreadyMember(alreadyMember)
+                                    .requestPending(requestPending)
+                                    .build()
+                    );
+                });
+
+
+        // =========================
+        // ORGANIZATIONS
+        // =========================
+
+        organizationRepository
+                .findByOrganizationNameContainingIgnoreCase(query)
+                .forEach(organization -> {
+
+                    boolean alreadyMember;
+                    boolean requestPending;
+                    if (organization.getCreatedBy() != null &&
+                            organization.getCreatedBy().getId().equals(currentUser.getId())) {
+                        return;
+                    }
+                    if (organizationId != null) {
+                        if (organization.getId().equals(organizationId)) {
+                            return;
+                        }
+                        // Never show organizations owned by current user
+
+                        // Organization is searching another organization
+                        alreadyMember =
+                                organizationMemberRepository
+                                        .existsByOrganizationIdAndMemberOrganizationIdAndStatus(
+                                                organizationId,
+                                                organization.getId(),
+                                                MembershipStatus.ACTIVE
+                                        );
+                         requestPending =
+                                membershipRequestRepository
+                                        .existsByOrganizationIdAndMemberOrganizationIdAndStatus(
+                                                organizationId,
+                                                organization.getId(),
+                                                MembershipRequestStatus.PENDING
+                                        );
+
+                    } else {
+
+                        // Normal user is searching organizations
+                        alreadyMember =
+                                organizationMemberRepository
+                                        .existsByOrganizationIdAndUserIdAndStatus(
+                                                organization.getId(),
+                                                currentUser.getId(),
+                                                MembershipStatus.ACTIVE
+                                        );
+                        requestPending =
+                                membershipRequestRepository
+                                        .existsByOrganizationIdAndUserIdAndStatus(
+                                                organization.getId(),
+                                                currentUser.getId(),
+                                                MembershipRequestStatus.PENDING
+                                        );
+                    }
+
+
+
+                    results.add(
+                            MembershipSearchResponse.builder()
+                                    .id(organization.getId())
+                                    .name(organization.getOrganizationName())
+                                    .username(null)
+                                    .type(SearchResultType.ORGANIZATION)
+                                    .alreadyMember(alreadyMember)
+                                    .requestPending(requestPending)
+                                    .build()
+                    );
+                });
+
+        return ApiResponse
+                .<List<MembershipSearchResponse>>builder()
+                .success(true)
+                .message("User Fetched successfully")
+                .data(results)
+                .build();
     }
 }

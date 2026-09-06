@@ -40,6 +40,9 @@ public class AuthController {
     public List<UserEntity> getAllUsers() {
         return authService.getAllUsers();
     }
+
+
+
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthResponse>>
     refreshToken(

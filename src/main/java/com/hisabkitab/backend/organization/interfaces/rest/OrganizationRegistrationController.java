@@ -4,6 +4,7 @@ import com.hisabkitab.backend.organization.interfaces.dto.OrganizationRegistrati
 import com.hisabkitab.backend.organization.interfaces.dto.OrganizationRegistrationResponse;
 import com.hisabkitab.backend.shared.response.ApiResponse;
 import com.hisabkitab.backend.organization.application.OrganizationRegistrationService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -17,7 +18,8 @@ public class OrganizationRegistrationController {
     private OrganizationRegistrationService organizationService;
 
     @PostMapping("/organization_registration")
-    public ResponseEntity<ApiResponse<String>> registerOrg(@RequestBody OrganizationRegistrationRequestDto requestDto) {
+    public ResponseEntity<ApiResponse<String>> registerOrg( @Valid @RequestBody OrganizationRegistrationRequestDto requestDto) {
+        System.out.println("REQUEST BODY = " + requestDto);
        ApiResponse<String> response = organizationService.registerOrganization(requestDto);
         return  ResponseEntity.ok(response);
  }

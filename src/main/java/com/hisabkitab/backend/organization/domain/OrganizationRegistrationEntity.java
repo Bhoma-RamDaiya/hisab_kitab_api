@@ -1,4 +1,6 @@
 package com.hisabkitab.backend.organization.domain;
+import com.hisabkitab.backend.location.domain.CountryEntity;
+import com.hisabkitab.backend.location.domain.StateEntity;
 import com.hisabkitab.backend.organization.interfaces.dto.RegistrationStatus;
 import com.hisabkitab.backend.user.domain.UserEntity;
 import jakarta.persistence.*;
@@ -58,4 +60,15 @@ public class OrganizationRegistrationEntity {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "state_id")
+    private StateEntity state;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "country_id")
+    private CountryEntity country;
+
+    private String city;
+
 }
