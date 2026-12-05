@@ -18,6 +18,7 @@ public class MembershipRequestController {
     @PostMapping("/send_request")
     public ApiResponse<String> sendMembershipRequest(
              @RequestBody MembershipRequestRequest request) {
+        System.out.print("request is coming "+request.getReceiverOrganizationId() );
 
         return membershipRequestService.sendMembershipRequest(request);
     }
@@ -43,13 +44,13 @@ public class MembershipRequestController {
         return membershipRequestService.getOrganizationRequests(organizationId);
     }
 
-    @GetMapping("/my")
+    @GetMapping("/my_invitations")
     public ApiResponse<List<MembershipRequestResponse>> getMyInvitations() {
 
         return membershipRequestService.getMyInvitations();
     }
 
-    @GetMapping("/my-requests")
+    @GetMapping("/my_requests")
     public ApiResponse<List<MembershipRequestResponse>> getMyJoinRequests() {
 
         return membershipRequestService.getMyJoinRequests();

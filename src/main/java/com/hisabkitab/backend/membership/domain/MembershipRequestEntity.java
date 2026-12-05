@@ -25,99 +25,51 @@ public class MembershipRequestEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // -------------------------
+    // SENDER
+    // -------------------------
 
-    /**
-     * Organization receiving the request.
-     *
-     * Example:
-     *
-     * ABC Organization
-     *       ↑
-     *       │ request
-     *       │
-     * XYZ Organization / User
-     */
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(
-            name = "organization_id",
-            nullable = false
-    )
-    private OrganizationEntity organization;
-
-
-    /**
-     * Individual user involved in the request.
-     *
-     * NULL when the request is
-     * Organization → Organization.
-     */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    private UserEntity user;
+    @JoinColumn(name = "sender_user_id")
+    private UserEntity senderUser;
 
-
-    /**
-     * Organization involved in the request.
-     *
-     * NULL when the request is
-     * User → Organization.
-     *
-     * Example:
-     *
-     * ABC Organization
-     *       ↑
-     *       │
-     * XYZ Organization
-     */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "member_organization_id")
-    private OrganizationEntity memberOrganization;
+    @JoinColumn(name = "sender_organization_id")
+    private OrganizationEntity senderOrganization;
 
 
-    /**
-     * Current state of the membership request.
-     *
-     * PENDING
-     * APPROVED
-     * REJECTED
-     */
+    // -------------------------
+    // RECEIVER
+    // -------------------------
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "receiver_user_id")
+    private UserEntity receiverUser;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "receiver_organization_id")
+    private OrganizationEntity receiverOrganization;
+
+
+    // -------------------------
+    // REQUEST STATUS
+    // -------------------------
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private MembershipRequestStatus status;
 
 
-    /**
-     * Type of membership request.
-     *
-     * JOIN_REQUEST
-     * INVITATION
-     */
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private RequestType requestType;
+    // -------------------------
+    // PROCESSING
+    // -------------------------
 
-
-    /**
-     * User who approved or rejected the request.
-     *
-     * This is intentionally named processedBy because
-     * the request can either be APPROVED or REJECTED.
-     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "processed_by")
     private UserEntity processedBy;
 
-
-    /**
-     * Date and time when the request was approved or rejected.
-     */
     private LocalDateTime processedAt;
 
-
-    /**
-     * Optional remark provided while processing
-     * the membership request.
-     */
     @Column(length = 500)
     private String remark;
 
@@ -125,41 +77,35 @@ public class MembershipRequestEntity {
     @CreationTimestamp
     private LocalDateTime createdAt;
 
-
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
 
-    /**
-     * A membership request must represent exactly
-     * ONE target type.
-     *
-     * User request:
-     *
-     * user != null
-     * memberOrganization == null
-     *
-     *
-     * Organization request:
-     *
-     * user == null
-     * memberOrganization != null
-     */
+    // -------------------------
+    // VALIDATION
+    // -------------------------
+
     @PrePersist
     @PreUpdate
-    private void validateRequestTarget() {
+    private void validateRequest() {
 
-        boolean hasUser =
-                user != null;
+        boolean hasSenderUser = senderUser != null;
+        boolean hasSenderOrganization = senderOrganization != null;
 
-        boolean hasOrganization =
-                memberOrganization != null;
+        boolean hasReceiverUser = receiverUser != null;
+        boolean hasReceiverOrganization = receiverOrganization != null;
 
-        if (hasUser == hasOrganization) {
-
+        // Exactly one sender
+        if (hasSenderUser == hasSenderOrganization) {
             throw new IllegalStateException(
-                    "Membership request must contain either "
-                            + "a user or an organization, but not both."
+                    "Request must have exactly one sender: user or organization."
+            );
+        }
+
+        // Exactly one receiver
+        if (hasReceiverUser == hasReceiverOrganization) {
+            throw new IllegalStateException(
+                    "Request must have exactly one receiver: user or organization."
             );
         }
     }

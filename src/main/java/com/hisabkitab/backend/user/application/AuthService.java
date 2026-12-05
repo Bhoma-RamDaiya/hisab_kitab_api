@@ -5,6 +5,7 @@ import com.hisabkitab.backend.membership.domain.MembershipStatus;
 import com.hisabkitab.backend.membership.infrastructure.MembershipRequestRepository;
 import com.hisabkitab.backend.organization.domain.OrganizationRole;
 import com.hisabkitab.backend.organization.infrastructure.OrganizationRepository;
+import com.hisabkitab.backend.shared.exception.NotFoundException;
 import com.hisabkitab.backend.user.domain.UserRole;
 import com.hisabkitab.backend.infrastructure.security.JwtUtil;
 import com.hisabkitab.backend.shared.response.ApiResponse;
@@ -234,6 +235,14 @@ public class AuthService {
                 jwtUtil.generateRefreshToken(
                         user.getUsername()
                 );
+        int count =
+                organizationMemberRepository
+                        .countByUserIdAndRoleAndStatus(
+                                user.getId(),
+                                OrganizationRole.OWNER,
+                                MembershipStatus.ACTIVE
+                        );
+        boolean hasOrganization = count>=1;
         AuthResponse authResponse =
                 AuthResponse.builder()
                         .userId(user.getId())
@@ -241,6 +250,7 @@ public class AuthService {
                         .accessToken(token)
                         .userRole(user.getRole())
                         .name(user.getName())
+                        .hasOrganization(hasOrganization)
                         .refreshToken(refreshToken)
                         .build();
 
@@ -317,7 +327,7 @@ public class AuthService {
         refreshTokenRepository.save(tokenEntity);
        refreshTokenRepository.deleteById(tokenEntity.getId());
         return ApiResponse.<String>builder()
-                .success(false)
+                .success(true)
                 .message("User Fetched successfully")
                 .data("Logged out successfully")
                 .build();
@@ -347,8 +357,16 @@ public class AuthService {
                 ? ""
                 : text.trim();
 
-        List<MembershipSearchResponse> results = new ArrayList<>();
 
+        List<MembershipSearchResponse> results = new ArrayList<>();
+if(query.isEmpty()){
+    return ApiResponse
+            .<List<MembershipSearchResponse>>builder()
+            .success(true)
+            .message("User Fetched successfully")
+            .data(results)
+            .build();
+}
         // =========================
         // USERS
         // =========================
@@ -438,7 +456,7 @@ public class AuthService {
                                         );
                         requestPending =
                                 membershipRequestRepository
-                                        .existsByOrganizationIdAndUserIdAndStatus(
+                                        .existsByUserIdAndOrganizationIdAndStatus(
                                                 organization.getId(),
                                                 currentUser.getId(),
                                                 MembershipRequestStatus.PENDING

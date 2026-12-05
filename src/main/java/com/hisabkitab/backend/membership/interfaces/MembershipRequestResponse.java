@@ -14,31 +14,51 @@ public class MembershipRequestResponse {
 
     private Long requestId;
 
-    /*
-     * Organization receiving the request.
-     */
-    private Long organizationId;
-    private String organizationName;
+    // ============================================================
+    // SENDER
+    // ============================================================
 
     /*
-     * Individual user involved in the request.
+     * Sender can be either:
+     * - User
+     * - Organization
      *
-     * NULL for organization-to-organization requests.
+     * Exactly one of senderUserId / senderOrganizationId
+     * will be populated.
      */
-    private Long userId;
-    private String userName;
+
+    private Long senderUserId;
+    private String senderUserName;
+
+    private Long senderOrganizationId;
+    private String senderOrganizationName;
+
+
+    // ============================================================
+    // RECEIVER
+    // ============================================================
 
     /*
-     * Organization involved as the member/worker.
+     * Receiver can be either:
+     * - User
+     * - Organization
      *
-     * NULL for user-to-organization requests.
+     * Exactly one of receiverUserId / receiverOrganizationId
+     * will be populated.
      */
-    private Long memberOrganizationId;
-    private String memberOrganizationName;
+
+    private Long receiverUserId;
+    private String receiverUserName;
+
+    private Long receiverOrganizationId;
+    private String receiverOrganizationName;
+
+
+    // ============================================================
+    // REQUEST
+    // ============================================================
 
     private MembershipRequestStatus status;
-
-    private RequestType requestType;
 
     private LocalDateTime createdAt;
 }

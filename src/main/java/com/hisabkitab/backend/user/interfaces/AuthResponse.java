@@ -19,4 +19,6 @@ public class AuthResponse {
     private UserRole userRole;
 
     private String name;
+
+    private  boolean hasOrganization;
 }
